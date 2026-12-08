@@ -3,11 +3,11 @@
 Formato: **ID** (requisito) — Entrada → Saída | Pronto quando | Status
 
 ## Fase 0 — Ambiente
-- [ ] **T-00** (NFR-03) — `docker-compose.yml` vazio → Airflow + Postgres rodando | `localhost:8080` abre e uma DAG de teste aparece
+- [x] **T-00** (NFR-03) — `docker-compose.yml` vazio → Airflow + Postgres rodando | `localhost:8080` abre e uma DAG de teste aparece (UI em `localhost:8081`; 8080 ocupada por outro projeto)
 - [x] **T-01** (todos) — nada → `pytest` configurado e pasta `tests/` | `pytest` roda com 1 teste trivial passando
 
 ## Fase 1 — Dados de teste (gabarito)
-- [ ] **T-02** (FR-02, FR-05, FR-06) — nada → script que gera CSV do ERP, JSON da API e `gabarito.csv` com inválidos, duplicatas, outliers, alçada, divergências e fracionamento plantados | o gabarito lista cada anomalia plantada com seu ID
+- [x] **T-02** (FR-02, FR-05, FR-06) — nada → script que gera CSV do ERP, JSON da API e `gabarito.csv` com inválidos, duplicatas, outliers, alçada, divergências e fracionamento plantados | o gabarito lista cada anomalia plantada com seu ID
 
 ## Fase 2 — Banco
 - [ ] **T-03** (FR-04) — Seção 3 → scripts DDL de `staging`, `dw` e `mart` | as tabelas criadas batem com o contrato (teste consulta `information_schema`)
