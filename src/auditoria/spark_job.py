@@ -1,0 +1,126 @@
+"""Validação e deduplicação distribuída em PySpark."""
+from itertools import chain
+
+from pyspark.sql import SparkSession, Window
+from pyspark.sql import functions as F
+from pyspark.sql.types import BooleanType
+
+from auditoria.config import get_spark_jars, jdbc_url
+from auditoria.regras import CAMPOS_OBRIGATORIOS, MOTIVOS, cnpj_valido
+
+
+def criar_spark() -> SparkSession:
+    return (
+        SparkSession.builder.appName("pipeline_auditoria")
+        .master("local[2]")
+        .config("spark.jars", get_spark_jars())
+        .config("spark.driver.memory", "1g")
+        .config("spark.sql.ansi.enabled", "false")
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.shuffle.partitions", "4")
+        .getOrCreate()
+    )
+
+
+def validar_e_deduplicar(dsn: str | None = None) -> tuple[int, int]:
+    """Lê staging ERP/API via JDBC, valida regras e grava wrk_rejeitados e wrk_validos."""
+    spark = criar_spark()
+    url, props = jdbc_url(dsn)
+
+    df_erp = spark.read.jdbc(url, "staging.stg_despesa_erp", properties=props).withColumn(
+        "origem", F.lit("ERP")
+    )
+    df_api = spark.read.jdbc(url, "staging.stg_despesa_api", properties=props).withColumn(
+        "origem", F.lit("API")
+    )
+    df = df_erp.unionByName(df_api)
+
+    def _vazio(col_name: str):
+        c = F.col(col_name)
+        return c.isNull() | (F.trim(c) == "")
+
+    cond_nulo = F.lit(False)
+    for campo in CAMPOS_OBRIGATORIOS:
+        cond_nulo = cond_nulo | _vazio(campo)
+
+    valor_dec = F.trim(F.col("valor")).cast("decimal(14,2)")
+    data_dt = F.to_date(F.trim(F.col("data_despesa")), "yyyy-MM-dd")
+    cnpj_udf = F.udf(cnpj_valido, BooleanType())
+
+    cond_valor = (~_vazio("valor")) & (valor_dec.isNull() | (valor_dec <= F.lit(0)))
+    cond_data = (~_vazio("data_despesa")) & (data_dt.isNull() | (data_dt > F.current_date()))
+    cond_cnpj = (~_vazio("cnpj_fornecedor")) & (~cnpj_udf(F.col("cnpj_fornecedor")))
+
+    motivos_raw = F.array(
+        F.when(cond_nulo, F.lit("CAMPO_OBRIGATORIO_NULO")),
+        F.when(cond_valor, F.lit("VALOR_INVALIDO")),
+        F.when(cond_data, F.lit("DATA_INVALIDA")),
+        F.when(cond_cnpj, F.lit("CNPJ_INVALIDO")),
+    )
+
+    df_aval = (
+        df.withColumn("_valor_dec", valor_dec)
+        .withColumn("_data_dt", data_dt)
+        .withColumn("_motivos", F.filter(motivos_raw, lambda m: m.isNotNull()))
+        .cache()
+    )
+
+    desc_map = F.create_map(*chain.from_iterable((F.lit(k), F.lit(v)) for k, v in MOTIVOS.items()))
+
+    df_rej = (
+        df_aval.filter(F.size("_motivos") > 0)
+        .withColumn("cod_motivo", F.explode("_motivos"))
+        .withColumn("descricao_motivo", desc_map[F.col("cod_motivo")])
+        .withColumn(
+            "registro_original",
+            F.to_json(F.struct(*CAMPOS_OBRIGATORIOS), options={"ignoreNullFields": "false"}),
+        )
+        .select(
+            "origem",
+            "id_stg",
+            "cod_motivo",
+            "descricao_motivo",
+            "registro_original",
+            "id_lote",
+            "arquivo_origem",
+            "dt_ingestao",
+        )
+    )
+
+    w_dedup = Window.partitionBy("origem", "id_transacao_origem").orderBy(
+        F.col("dt_ingestao").desc(), F.col("id_stg").desc()
+    )
+    df_val = (
+        df_aval.filter(F.size("_motivos") == 0)
+        .withColumn("_rn", F.row_number().over(w_dedup))
+        .filter(F.col("_rn") == 1)
+        .select(
+            "origem",
+            "id_stg",
+            F.trim(F.col("id_transacao_origem")).alias("id_transacao_origem"),
+            F.trim(F.col("numero_documento")).alias("numero_documento"),
+            F.col("_data_dt").alias("data_despesa"),
+            F.col("_valor_dec").alias("valor"),
+            F.col("cnpj_fornecedor").alias("cnpj"),
+            F.trim(F.col("nome_fornecedor")).alias("nome_fornecedor"),
+            F.trim(F.col("cod_centro_custo")).alias("cod_centro_custo"),
+            F.upper(F.trim(F.col("categoria"))).alias("categoria"),
+            F.trim(F.col("matricula_aprovador")).alias("matricula_aprovador"),
+            "id_lote",
+            "arquivo_origem",
+            "dt_ingestao",
+        )
+    )
+
+    qtd_rej = df_rej.count()
+    qtd_val = df_val.count()
+
+    df_rej.write.mode("overwrite").option("truncate", "true").jdbc(
+        url, "staging.wrk_rejeitados", properties=props
+    )
+    df_val.write.mode("overwrite").option("truncate", "true").jdbc(
+        url, "staging.wrk_validos", properties=props
+    )
+
+    df_aval.unpersist()
+    return qtd_val, qtd_rej
