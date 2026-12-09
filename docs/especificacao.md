@@ -1,6 +1,13 @@
 # Especificação — Pipeline de Auditoria de Despesas
 
-> Premissas (ajuste se for diferente): banco PostgreSQL, orquestração com Airflow, schemas `staging`, `dw` e `mart`. Valores em BRL.
+> Premissas (ajuste se for diferente): banco PostgreSQL, processamento distribuído com PySpark, orquestração com Apache Airflow, schemas `staging`, `dw` e `mart`. Valores em BRL.
+
+## Arquitetura de processamento
+
+1. **Ingestão (Python → `staging`):** carga idempotente por `id_lote` (SHA-256 do arquivo) de ERP (CSV) e API (JSON) em `staging.stg_despesa_erp` e `staging.stg_despesa_api` sem transformações.
+2. **Validação e deduplicação (PySpark → `staging.wrk_*`):** leitura JDBC do staging, aplicação das regras de qualidade (FR-02) e deduplicação por `(origem, id_transacao_origem)` (FR-03), gravando `staging.wrk_rejeitados` e `staging.wrk_validos`.
+3. **Modelagem dimensional e auditoria (SQL idempotente → `dw`):** publicação de `dw.rejeitados`, upserts nas 5 dimensões e na `dw.fato_despesa`, reconciliação ERP × API e marcação das 5 flags de anomalia.
+4. **Camada de consumo (`mart` → Power BI):** view `mart.vw_auditoria_despesas` em SQL simples para consumo com Query Folding ativo.
 
 ## 1. Objetivo
 
