@@ -1,6 +1,6 @@
 # Pipeline de Analytics para Governança e Auditoria Financeira
 
-Pipeline automatizado de auditoria de despesas corporativas com ingestão idempotente (ERP CSV + API JSON), validação e deduplicação distribuída em **PySpark**, modelagem **Star Schema** em **PostgreSQL**, orquestração em **Apache Airflow** e camada de consumo preparada para **Power BI** com Query Folding.
+Pipeline automatizado de auditoria de despesas corporativas com ingestão idempotente (ERP CSV + API JSON), validação e deduplicação distribuída em **PySpark**, modelagem **Star Schema** em **PostgreSQL**, orquestração em **Apache Airflow** e camada de consumo preparada para **Tableau**.
 
 ## Arquitetura
 
@@ -9,7 +9,7 @@ Pipeline automatizado de auditoria de despesas corporativas com ingestão idempo
 - **Data Warehouse (`sql/ddl/`, `src/auditoria/carga_dw.py`):** Star Schema em `dw` (`fato_despesa`, `dim_data`, `dim_fornecedor`, `dim_centro_custo`, `dim_categoria`, `dim_aprovador`) + `dw.rejeitados`, tudo idempotente.
 - **Reconciliação e Anomalias (`reconciliacao.py`, `anomalias.py`):** classifica `CONCILIADO`, `DIVERGENTE`, `SO_ERP`, `SO_API` e marca as 5 flags (`duplicidade`, `outlier`, `fora_alcada`, `divergencia`, `fracionamento`).
 - **Orquestração (`dags/pipeline_auditoria.py`):** DAG diária idempotente, sem dependência de estado em memória (reprocessável por task).
-- **Data Mart (`sql/ddl/03_mart.sql`):** view `mart.vw_auditoria_despesas` pronta para o Power BI (ver [docs/powerbi.md](docs/powerbi.md)).
+- **Data Mart (`sql/ddl/03_mart.sql`):** view `mart.vw_auditoria_despesas` pronta para o Tableau (ver [docs/tableau.md](docs/tableau.md)).
 
 ## Como rodar
 

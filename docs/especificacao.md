@@ -7,13 +7,13 @@
 1. **Ingestão (Python → `staging`):** carga idempotente por `id_lote` (SHA-256 do arquivo) de ERP (CSV) e API (JSON) em `staging.stg_despesa_erp` e `staging.stg_despesa_api` sem transformações.
 2. **Validação e deduplicação (PySpark → `staging.wrk_*`):** leitura JDBC do staging, aplicação das regras de qualidade (FR-02) e deduplicação por `(origem, id_transacao_origem)` (FR-03), gravando `staging.wrk_rejeitados` e `staging.wrk_validos`.
 3. **Modelagem dimensional e auditoria (SQL idempotente → `dw`):** publicação de `dw.rejeitados`, upserts nas 5 dimensões e na `dw.fato_despesa`, reconciliação ERP × API e marcação das 5 flags de anomalia.
-4. **Camada de consumo (`mart` → Power BI):** view `mart.vw_auditoria_despesas` em SQL simples para consumo com Query Folding ativo.
+4. **Camada de consumo (`mart` → Tableau):** view `mart.vw_auditoria_despesas` em SQL simples para consumo via Live Connection ou Extract (`.hyper`).
 
 ## 1. Objetivo
 
 - **Problema:** a auditoria confere despesas manualmente, em planilhas soltas, e só descobre duplicidades, valores fora da alçada ou divergências entre ERP e banco/API muito depois do pagamento.
 - **Solução:** um pipeline automático que junta as despesas do ERP e da API, limpa e valida os dados, marca 5 tipos de anomalia e entrega um Data Mart pronto para análise.
-- **Quem usa:** a equipe de auditoria interna e os gestores financeiros, que consomem o dashboard no Power BI para priorizar o que investigar.
+- **Quem usa:** a equipe de auditoria interna e os gestores financeiros, que consomem o dashboard no Tableau para priorizar o que investigar.
 
 ## 2. Requisitos
 
@@ -27,7 +27,7 @@
 | FR-04 | O sistema DEVE carregar um Star Schema com 1 fato (`dw.fato_despesa`) e 5 dimensões (`dim_data`, `dim_fornecedor`, `dim_centro_custo`, `dim_categoria`, `dim_aprovador`), e toda FK da fato deve existir na dimensão. | Alta |
 | FR-05 | O sistema DEVE marcar na fato 5 flags de anomalia: duplicidade, outlier, fora de alçada, divergência e fracionamento, seguindo as regras da Seção 3.5. | Alta |
 | FR-06 | O sistema DEVE reconciliar ERP × API pela chave `numero_documento` e classificar cada transação em `CONCILIADO`, `DIVERGENTE`, `SO_ERP` ou `SO_API`. | Alta |
-| FR-07 | O sistema DEVE expor a view `mart.vw_auditoria_despesas`, com nomes de colunas legíveis, que o Power BI consegue ler com Query Folding. | Média |
+| FR-07 | O sistema DEVE expor a view `mart.vw_auditoria_despesas`, com nomes de colunas legíveis, que o Tableau consegue ler com pushdown SQL (Live) ou Extract (`.hyper`). | Média |
 
 ### Não funcionais (NFR)
 
@@ -36,7 +36,7 @@
 | NFR-01 | Idempotência: reexecutar o pipeline com o mesmo lote NÃO DEVE mudar a contagem de nenhuma tabela do DW. | Alta |
 | NFR-02 | Rastreabilidade: toda linha de staging, rejeitados e fato DEVE ter `id_lote` e `arquivo_origem` não nulos. | Alta |
 | NFR-03 | Reprocessável: cada task do Airflow DEVE poder ser executada sozinha (`airflow tasks test`) e terminar com sucesso, sem depender de estado em memória. | Média |
-| NFR-04 | Performance: as etapas do Power Query sobre o Data Mart DEVEM ter "Exibir Consulta Nativa" habilitado (Query Folding ativo) e o refresh DEVE terminar em até 2 minutos para 1 milhão de linhas. | Média |
+| NFR-04 | Performance: o Tableau conectado à view DEVE executar consultas SQL nativas (validável via Performance Recorder) ou Extract (`.hyper`) com refresh em até 2 minutos para 1 milhão de linhas. | Média |
 
 ## 3. Contratos de dados
 
@@ -143,7 +143,7 @@ Todas têm chave substituta `sk_* INT` (identity) e uma linha `-1 = "Não inform
 | NFR-01 | a carga já rodou uma vez | rodo de novo com o mesmo lote | a contagem de todas as tabelas do DW não muda |
 | NFR-02 | qualquer carga concluída | consulto staging, rejeitados e fato | 0 linhas com `id_lote` ou `arquivo_origem` nulo |
 | NFR-03 | o DW já carregado | rodo cada task isoladamente com `airflow tasks test` | todas terminam com sucesso e o resultado final é igual |
-| NFR-04 | o Power BI conectado à view | clico com o botão direito na última etapa do Power Query | "Exibir Consulta Nativa" está habilitado e o refresh leva ≤ 2 min |
+| NFR-04 | o Tableau conectado à view | abro o Performance Recorder (Live) ou atualizo o Extract | consultas SQL nativas são executadas no Postgres e o refresh leva ≤ 2 min |
 
 ## 5. Plano de tarefas
 
