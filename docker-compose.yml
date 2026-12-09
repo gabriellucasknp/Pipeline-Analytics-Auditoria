@@ -1,5 +1,6 @@
 x-airflow-common: &airflow-common
-  image: apache/airflow:2.10.4-python3.11
+  build: .
+  image: pipeline-auditoria-airflow:latest
   environment:
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
@@ -7,11 +8,14 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
     AIRFLOW__WEBSERVER__SECRET_KEY: dev-secret
     AIRFLOW_CONN_DW_POSTGRES: postgresql://airflow:airflow@postgres:5432/dw
+    DW_DSN: postgresql://airflow:airflow@postgres:5432/dw
+    DATA_DIR: /opt/airflow/project/data
+    SPARK_JARS: /opt/spark-jars/postgresql-42.7.4.jar
+    PYTHONPATH: /opt/airflow/project/src
   volumes:
     - ./dags:/opt/airflow/dags
-    - ./src:/opt/airflow/src
-    - ./data:/opt/airflow/data
     - ./logs:/opt/airflow/logs
+    - .:/opt/airflow/project
   depends_on:
     postgres:
       condition: service_healthy

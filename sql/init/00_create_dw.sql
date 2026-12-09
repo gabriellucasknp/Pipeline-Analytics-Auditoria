@@ -1,2 +1,2 @@
 CREATE DATABASE dw;
-
+CREATE DATABASE dw_test;
