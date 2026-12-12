@@ -57,7 +57,7 @@ def test_mart_view_fr07_e_indices(banco_limpo):
 
             cur.execute("SELECT * FROM mart.vw_auditoria_despesas")
             colunas = [desc[0] for desc in cur.description]
-            linha = dict(zip(colunas, cur.fetchone()))
+            linha = dict(zip(colunas, cur.fetchone(), strict=False))
 
             cur.execute(
                 "SELECT indexname FROM pg_indexes WHERE schemaname = 'dw' AND tablename = 'fato_despesa'"

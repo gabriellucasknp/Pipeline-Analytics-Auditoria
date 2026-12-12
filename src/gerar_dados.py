@@ -27,7 +27,7 @@ def cnpj_valido(rng):
     base = [rng.randint(0, 9) for _ in range(12)]
     for pesos in ([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
                   [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]):
-        r = sum(d * p for d, p in zip(base, pesos)) % 11
+        r = sum(d * p for d, p in zip(base, pesos, strict=False)) % 11
         base.append(0 if r < 2 else 11 - r)
     return "".join(map(str, base))
 

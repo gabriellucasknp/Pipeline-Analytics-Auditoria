@@ -31,7 +31,7 @@ def cnpj_valido(valor: str | None) -> bool:
         (5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2),
         (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2),
     ):
-        r = sum(d * p for d, p in zip(digs, pesos)) % 11
+        r = sum(d * p for d, p in zip(digs, pesos, strict=False)) % 11
         dv = 0 if r < 2 else 11 - r
         if digs[len(pesos)] != dv:
             return False

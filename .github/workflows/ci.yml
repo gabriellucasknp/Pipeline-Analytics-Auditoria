@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.11"
+  JDBC_VERSION: "42.7.4"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff==0.8.4
+      - run: ruff check src tests dags
+
+  unit:
+    name: Testes unitários
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install pytest==8.3.4
+      - run: python -m pytest tests/test_smoke.py tests/test_gerar_dados.py tests/test_ddl.py::test_cnpj_valido_local
+
+  integration:
+    name: Testes de integração (Postgres + PySpark)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: unit
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: airflow
+          POSTGRES_PASSWORD: airflow
+          POSTGRES_DB: dw_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U airflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DW_DSN: postgresql://airflow:airflow@localhost:5432/dw_test
+      SPARK_JARS: ${{ github.workspace }}/.jars/postgresql.jar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Baixar driver JDBC do PostgreSQL
+        run: |
+          mkdir -p .jars
+          curl -fsSL -o .jars/postgresql.jar \
+            https://jdbc.postgresql.org/download/postgresql-${JDBC_VERSION}.jar
+      - run: python -m pytest -v
+
+  docker:
+    name: Build da imagem Airflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: pipeline-auditoria-airflow:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Validar docker-compose
+        run: docker compose config -q

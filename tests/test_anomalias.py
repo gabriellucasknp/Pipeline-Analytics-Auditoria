@@ -25,6 +25,7 @@ def _contagens_dw(dsn: str) -> dict[str, int]:
 
 def _reset_dw_test() -> str:
     from urllib.parse import urlparse
+
     from auditoria.config import get_dw_dsn
     from auditoria.db import aplicar_ddl, conectar
 

@@ -52,6 +52,7 @@ def test_spark_validacao_fr02_gabarito(banco_limpo, tmp_path):
 def test_spark_deduplicacao_fr03(banco_limpo):
     pytest.importorskip("pyspark")
     import random
+
     from auditoria.db import conectar
     from auditoria.spark_job import validar_e_deduplicar
 
