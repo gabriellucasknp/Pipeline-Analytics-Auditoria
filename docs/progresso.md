@@ -43,6 +43,6 @@ Formato: **ID** (requisito) — Entrada → Saída | Pronto quando | Status
 ## Fase 10 — Orquestração
 - [x] **T-18** (NFR-01, NFR-03) — tarefas T-04 a T-17 → DAG `pipeline_auditoria` | DAG roda verde de ponta a ponta duas vezes seguidas; critérios NFR-01 e NFR-03 passam
 
-## Fase 11 — Data Mart e Looker Studio
+## Fase 11 — Data Mart e Tableau
 - [x] **T-19** (FR-07) — DW → `mart.vw_auditoria_despesas` | critério FR-07 passa
-- [ ] **T-20** (NFR-04) — view → dashboard no Looker Studio | critério NFR-04 passa (manual – ver `docs/looker_studio.md`)
+- [ ] **T-20** (NFR-04) — view → dashboard no Tableau | critério NFR-04 passa (manual – ver `docs/tableau.md`)

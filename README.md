@@ -16,11 +16,11 @@ Pipeline automatizado de engenharia de dados e analytics para **reconciliação 
   - **Divergência** — diferença de valor entre ERP e API para o mesmo documento
   - **Fracionamento** — despesas em janela móvel de 7 dias que, somadas, ultrapassam a alçada
 - **Orquestração (Apache Airflow):** DAG `pipeline_auditoria` idempotente e reprocessável por tarefa (`airflow tasks test`).
-- **Camada de consumo (Data Mart → Looker Studio):** view `mart.vw_auditoria_despesas` em SQL simples, pronta para o conector PostgreSQL do Looker Studio (ver [docs/looker_studio.md](docs/looker_studio.md)).
+- **Camada de consumo (Data Mart → Tableau):** view `mart.vw_auditoria_despesas` em SQL simples, pronta para conexão Live ou Extract (`.hyper`) no Tableau (ver [docs/tableau.md](docs/tableau.md)).
 
 ## Stack
 
-`Python` • `PySpark` • `PostgreSQL` • `Apache Airflow` • `Docker` • `Pytest` • `GitHub Actions` • `Looker Studio`
+`Python` • `PySpark` • `PostgreSQL` • `Apache Airflow` • `Docker` • `Pytest` • `GitHub Actions` • `Tableau`
 
 ## Estrutura
 
@@ -78,4 +78,4 @@ Dependências (pip, GitHub Actions e Docker) são atualizadas semanalmente pelo 
 
 - [Especificação (SDD)](docs/especificacao.md)
 - [Plano de tarefas](docs/progresso.md)
-- [Guia do dashboard no Looker Studio](docs/looker_studio.md)
+- [Guia do dashboard no Tableau](docs/tableau.md)
