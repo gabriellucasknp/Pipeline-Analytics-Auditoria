@@ -68,6 +68,7 @@ jobs:
     env:
       DW_DSN: postgresql://airflow:airflow@localhost:5432/dw_test
       SPARK_JARS: ${{ github.workspace }}/.jars/postgresql.jar
+      PYTHONPATH: ${{ github.workspace }}/src
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

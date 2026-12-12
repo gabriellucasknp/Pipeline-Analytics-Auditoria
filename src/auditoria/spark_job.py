@@ -1,4 +1,5 @@
 """Validação e deduplicação distribuída em PySpark."""
+import os
 from datetime import date, datetime
 from itertools import chain
 from zoneinfo import ZoneInfo
@@ -7,7 +8,7 @@ from pyspark.sql import SparkSession, Window
 from pyspark.sql import functions as F
 from pyspark.sql.types import BooleanType
 
-from auditoria.config import get_spark_jars, jdbc_url
+from auditoria.config import PROJECT_ROOT, get_spark_jars, jdbc_url
 from auditoria.db import conectar
 from auditoria.regras import CAMPOS_OBRIGATORIOS, MOTIVOS, cnpj_valido
 
@@ -15,10 +16,17 @@ _PADRAO_DECIMAL_2 = r"^[+-]?(\d+(\.\d{1,2})?|\.\d{1,2})$"
 
 
 def criar_spark() -> SparkSession:
+    src_dir = str(PROJECT_ROOT / "src")
+    atual = os.environ.get("PYTHONPATH", "")
+    partes = [p for p in atual.split(os.pathsep) if p]
+    if src_dir not in partes:
+        os.environ["PYTHONPATH"] = os.pathsep.join([src_dir, *partes])
+
     return (
         SparkSession.builder.appName("pipeline_auditoria")
         .master("local[2]")
         .config("spark.jars", get_spark_jars())
+        .config("spark.executorEnv.PYTHONPATH", os.environ["PYTHONPATH"])
         .config("spark.driver.memory", "1g")
         .config("spark.sql.ansi.enabled", "false")
         .config("spark.sql.session.timeZone", "UTC")
