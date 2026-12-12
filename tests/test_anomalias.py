@@ -150,7 +150,7 @@ def test_sintetico_criterios_exatos_spec(tmp_path):
     rng = random.Random(99)
     cnpjs = [cnpj_valido(rng) for _ in range(10)]
 
-    def reg(idx, doc, dt, val, cnpj_i, aprov="A900"):
+    def reg(idx, doc, dt, val, cnpj_i, aprov="A900", cat="SERVICOS"):
         return {
             "id_transacao_origem": f"ERP-{idx:03d}",
             "numero_documento": doc,
@@ -159,15 +159,16 @@ def test_sintetico_criterios_exatos_spec(tmp_path):
             "cnpj_fornecedor": cnpjs[cnpj_i],
             "nome_fornecedor": f"Forn {cnpj_i}",
             "cod_centro_custo": "CC100",
-            "categoria": "SERVICOS",
+            "categoria": cat,
             "matricula_aprovador": aprov,
         }
 
     erp_rows = [
-        # Fora de alçada: 999, 1000, 1001 para alçada 1000 (fornecedores/datas distintos)
+        # Fora de alçada: 999, 1000, 1001 para alçada 1000 + aprovador desconhecido (-1)
         reg(1, "NF-999", "2025-01-05", 999, 0),
         reg(2, "NF-1000", "2025-01-20", 1000, 1),
         reg(3, "NF-1001", "2025-02-05", 1001, 2),
+        reg(13, "NF-DESC", "2025-02-15", 50, 2, aprov="INEXISTENTE"),
         # Fracionamento positivo: 3x 400 em 5 dias
         reg(4, "NF-FR1", "2025-03-01", 400, 3),
         reg(5, "NF-FR2", "2025-03-03", 400, 3),
@@ -180,6 +181,10 @@ def test_sintetico_criterios_exatos_spec(tmp_path):
         reg(10, "DOC-CONC", "2025-05-01", 100, 5),
         reg(11, "DOC-DIV", "2025-05-02", 200, 6),
         reg(12, "DOC-SO-ERP", "2025-05-03", 300, 7),
+        # Controles de duplicidade (4 dias de diferença e mesmo doc não marcam) + limite_outlier
+        reg(14, "NF-D4A", "2025-06-01", 550, 9, cat="LIM_CAT"),
+        reg(15, "NF-D4B", "2025-06-05", 550, 9, cat="LIM_CAT"),
+        reg(16, "NF-LIM-OK", "2025-06-10", 450, 9, cat="LIM_CAT"),
     ]
     api_rows = [
         {**reg(1, "DOC-CONC", "2025-05-01", 100, 5), "id_transacao_origem": "API-001", "valor": 100.0},
@@ -203,21 +208,37 @@ def test_sintetico_criterios_exatos_spec(tmp_path):
 
     executar_tudo(tmp_path, dsn=dsn)
 
+    from auditoria.anomalias import marcar_outlier
+
+    with conectar(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE dw.dim_categoria SET limite_outlier = 500.00 WHERE nome_categoria = 'LIM_CAT'"
+            )
+    marcar_outlier(dsn=dsn)
+
     with conectar(dsn) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT id_transacao_origem, status_reconciliacao,
-                       flag_fora_alcada, flag_divergencia, flag_fracionamento
+                       flag_fora_alcada, flag_divergencia, flag_fracionamento,
+                       flag_duplicidade, flag_outlier, sk_aprovador
                 FROM dw.fato_despesa
                 """
             )
             dados = {r[0]: r[1:] for r in cur.fetchall()}
 
-    # Fora de alçada: só 1001
+    # Fora de alçada: 1001 e aprovador desconhecido (-1)
     assert dados["ERP-001"][1] is False
     assert dados["ERP-002"][1] is False
     assert dados["ERP-003"][1] is True
+    assert dados["ERP-013"][6] == -1 and dados["ERP-013"][1] is True
+
+    # Duplicidade: 4 dias de diferença não marca; limite_outlier=500 marca 550 e não 450
+    assert dados["ERP-014"][4] is False and dados["ERP-015"][4] is False
+    assert dados["ERP-014"][5] is True and dados["ERP-015"][5] is True
+    assert dados["ERP-016"][5] is False
 
     # Fracionamento: 3 em 5 dias marcadas, 3 em 30 dias não
     for k in ("ERP-004", "ERP-005", "ERP-006"):

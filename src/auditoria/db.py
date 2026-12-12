@@ -1,4 +1,5 @@
 """Helpers de acesso ao PostgreSQL e aplicação de DDL."""
+from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg2
@@ -6,8 +7,14 @@ import psycopg2
 from auditoria.config import PROJECT_ROOT, get_dw_dsn
 
 
+@contextmanager
 def conectar(dsn: str | None = None):
-    return psycopg2.connect(dsn or get_dw_dsn())
+    conn = psycopg2.connect(dsn or get_dw_dsn())
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def executar_arquivo(path: Path, dsn: str | None = None) -> None:

@@ -30,6 +30,7 @@ def _inserir_staging(
 
     with conectar(dsn) as conn:
         with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (id_lote,))
             cur.execute(
                 f"SELECT 1 FROM {tabela} WHERE id_lote = %s AND arquivo_origem = %s LIMIT 1",
                 (id_lote, arquivo_origem),

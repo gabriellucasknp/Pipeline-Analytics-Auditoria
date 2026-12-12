@@ -74,8 +74,7 @@ def marcar_fora_alcada(dsn: str | None = None) -> int:
         SET flag_fora_alcada = true
         FROM dw.dim_aprovador a
         WHERE f.sk_aprovador = a.sk_aprovador
-          AND f.sk_aprovador <> -1
-          AND f.valor > a.valor_alcada;
+          AND (f.sk_aprovador = -1 OR f.valor > a.valor_alcada);
         """,
         dsn=dsn,
     )

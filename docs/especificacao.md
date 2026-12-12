@@ -115,11 +115,11 @@ Todas têm chave substituta `sk_* INT` (identity) e uma linha `-1 = "Não inform
 
 | Flag | Regra |
 |---|---|
-| duplicidade | mesmo fornecedor + mesmo valor + datas com diferença ≤ 3 dias, com `numero_documento` diferente |
+| duplicidade | mesma origem + mesmo fornecedor + mesmo valor + datas com diferença ≤ 3 dias, com `numero_documento` diferente |
 | outlier | valor > Q3 + 1,5 × IQR dos valores da mesma categoria (ou > `limite_outlier`, se preenchido) |
-| fora_alcada | valor > `valor_alcada` do aprovador |
-| divergencia | `status_reconciliacao = 'DIVERGENTE'` |
-| fracionamento | mesmo fornecedor + mesmo aprovador em até 7 dias, cada despesa ≤ alçada, mas a soma > alçada |
+| fora_alcada | valor > `valor_alcada` do aprovador (ou aprovador não cadastrado, `sk_aprovador = -1`) |
+| divergencia | `status_reconciliacao = 'DIVERGENTE'` (marca os registros de ambos os lados, ERP e API) |
+| fracionamento | mesma origem + mesmo fornecedor + mesmo aprovador em janela móvel de 7 dias corridos (`data` a `data + 6`), com ≥ 2 despesas onde cada despesa ≤ alçada, mas a soma > alçada |
 
 ### 3.6 Data Mart
 

@@ -46,8 +46,11 @@ SUM(IF [Flag Outlier] THEN 1 ELSE 0 END)
 // Qtd Fora de Alçada
 SUM(IF [Flag Fora de Alçada] THEN 1 ELSE 0 END)
 
-// Qtd Divergência
+// Qtd Divergência (linhas sinalizadas)
 SUM(IF [Flag Divergência] THEN 1 ELSE 0 END)
+
+// Qtd Documentos Divergentes (sem contar ERP + API em dobro)
+COUNTD(IF [Flag Divergência] THEN [Número Documento] END)
 
 // Qtd Fracionamento
 SUM(IF [Flag Fracionamento] THEN 1 ELSE 0 END)

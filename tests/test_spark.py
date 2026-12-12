@@ -9,13 +9,11 @@ from gerar_dados import cnpj_valido, gerar
 
 def test_spark_validacao_fr02_gabarito(banco_limpo, tmp_path):
     pytest.importorskip("pyspark")
-    import random
     from auditoria.carga_dw import publicar_rejeitados
     from auditoria.db import conectar
     from auditoria.ingestao import ingerir_api, ingerir_erp
     from auditoria.spark_job import validar_e_deduplicar
 
-    assert random  # noqa: keep import clean
     gerar(tmp_path)
     ingerir_erp(tmp_path / "erp_despesas.csv", dsn=banco_limpo)
     ingerir_api(tmp_path / "api_despesas.json", dsn=banco_limpo)
@@ -60,10 +58,10 @@ def test_spark_deduplicacao_fr03(banco_limpo):
     cnpj = cnpj_valido(random.Random(123))
     with conectar(banco_limpo) as conn:
         with conn.cursor() as cur:
-            for dt, valor in [
-                (datetime(2025, 5, 1, 10, 0, 0), "100.00"),
-                (datetime(2025, 5, 1, 12, 0, 0), "300.00"),
-                (datetime(2025, 5, 1, 11, 0, 0), "200.00"),
+            for tx_id, dt, valor in [
+                ("ERP-DUP-1", datetime(2025, 5, 1, 10, 0, 0), "100.00"),
+                (" ERP-DUP-1 ", datetime(2025, 5, 1, 12, 0, 0), "300.00"),
+                ("ERP-DUP-1", datetime(2025, 5, 1, 11, 0, 0), "200.00"),
             ]:
                 cur.execute(
                     """
@@ -74,8 +72,8 @@ def test_spark_deduplicacao_fr03(banco_limpo):
                     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
-                        "ERP-DUP-1", "NF-DUP-1", "2025-05-01", valor,
-                        cnpj, "Fornecedor Teste", "CC100", "ti",
+                        tx_id, "NF-DUP-1", "2025-05-01", valor,
+                        f" {cnpj} ", "Fornecedor Teste", "CC100", "ti",
                         "A001", 1, "manual.csv", dt,
                     ),
                 )
